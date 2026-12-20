@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stilcheck</title>
+<meta name="description" content="Outfit fotografieren, Stil mit Schulnoten bewerten lassen, per Prompt umstylen und eigene Kleidung virtuell anprobieren.">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stilcheck">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#666,#a5a5a5);--line:light-dark(#e6e6e6,#2c2c2c);--soft:light-dark(#f5f3f1,#1c1c1c);--acc:#d7263d;--acc2:light-dark(#1f1f1f,#f2f2f2)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:26px;margin-bottom:10px}h3{font-size:20px}
+header{background:#111;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1 span{color:var(--acc)}
+main{max-width:760px;margin:0 auto;padding:16px}
+section.view{display:none}section.view.on{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{background:none;border:0;color:var(--mute);font:600 13px Inter,sans-serif;padding:10px 4px 12px;min-height:56px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--acc)}
+.card{background:var(--soft);border-radius:16px;padding:16px;margin-bottom:14px}
+.photo{position:relative;border-radius:16px;overflow:hidden;background:#111;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+.photo img{width:100%;height:100%;object-fit:contain;display:block}
+.photo .empty{color:#bbb;text-align:center;padding:24px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{appearance:none;border:0;border-radius:999px;background:var(--acc);color:#fff;font:600 16px Inter,sans-serif;padding:12px 20px;min-height:48px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.dark{background:var(--acc2);color:var(--bg)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chip{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:9px 14px;font:500 15px Inter,sans-serif;min-height:44px;cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+label{font-weight:600;font-size:14px;display:block;margin:12px 0 6px}
+input[type=text],input[type=password],textarea,select{width:100%;font:16px Inter,sans-serif;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:96px;resize:vertical}
+.small{font-size:13px;color:var(--mute)}
+.wx{display:flex;gap:14px;align-items:center}
+.wx b{font-size:30px;font-family:"DM Serif Display",serif;font-weight:400}
+.grade{display:flex;gap:16px;align-items:center;margin-bottom:12px}
+.big{width:92px;height:92px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font:400 44px "DM Serif Display",serif;flex:none}
+.bars div.b{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px 10px;margin:8px 0}
+.track{grid-column:1/3;height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;background:var(--acc)}
+.bars .n{text-align:right;font-weight:700}
+ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
+.sug{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.sug button{flex:none}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.compare figure{margin:0}.compare img{width:100%;border-radius:12px;display:block}
+.compare figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+.ward{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.item{position:relative;border-radius:12px;overflow:hidden;border:2.5px solid transparent;background:var(--bg);cursor:pointer;padding:0;color:var(--ink);text-align:left;font:inherit}
+.item.on{border-color:var(--acc)}
+.item img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.item span{display:block;font-size:13px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .x{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:0;font-size:16px;cursor:pointer}
+.status{display:none;align-items:center;gap:10px;padding:12px;border-radius:12px;background:var(--soft);margin:12px 0}
+.status.on{display:flex}
+.spin{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;flex:none}
+@keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.err{background:light-dark(#fde8ea,#3a1418);color:light-dark(#8a1020,#ffb3bd);padding:12px;border-radius:12px;margin:12px 0;display:none;white-space:pre-wrap}
+.err.on{display:block}
+.hidden{display:none!important}
+.pill{display:inline-block;background:var(--ink);color:var(--bg);border-radius:999px;font-size:13px;padding:3px 10px;margin:2px 4px 2px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Stil<span>check</span></h1>
+  <span class="small" style="color:#bbb" id="hdrInfo">Analyse · Umstylen · Anziehen</span>
+</header>
+
+<main>
+  <!-- gemeinsames Foto -->
+  <div class="photo" id="photoBox"><div class="empty" id="photoEmpty"><h3 style="color:#fff">Foto aufnehmen</h3><p>Ganzkörper, gutes Licht, Outfit gut sichtbar.</p></div><img id="photoImg" class="hidden" alt="Aktuelles Foto"></div>
+  <div class="row" style="margin-bottom:16px">
+    <label class="btn" style="margin:0" for="camIn">Kamera</label>
+    <label class="btn ghost" style="margin:0" for="galIn">Aus Galerie</label>
+    <input id="camIn" type="file" accept="image/*" capture="environment" class="hidden">
+    <input id="galIn" type="file" accept="image/*" class="hidden">
+  </div>
+
+  <!-- ANALYSE -->
+  <section class="view on" id="v-analyse">
+    <div class="card">
+      <h2>Anlass</h2>
+      <div class="row" id="ctxChips"></div>
+      <label for="ctxFree">Eigener Anlass oder Details (optional)</label>
+      <input id="ctxFree" type="text" placeholder="z. B. Firmen-Weihnachtsfeier im Restaurant, eher schick">
+    </div>
+    <div class="card">
+      <h2>Wetter</h2>
+      <div id="wxOut" class="small">Noch kein Wetter geladen.</div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn dark" id="wxLoc">Wetter hier</button>
+        <input id="wxCity" type="text" placeholder="oder Ort eingeben" style="flex:1 1 160px">
+        <button class="btn ghost" id="wxCityBtn">Suchen</button>
+      </div>
+      <label class="row" style="font-weight:500;gap:8px"><input type="checkbox" id="wxLater"> Wetter für später heute (Vorhersage in 3 Stunden)</label>
+    </div>
+    <button class="btn wide" id="anaBtn">Stil analysieren und benoten</button>
+    <div class="status" id="anaStatus"><div class="spin"></div><span>Die KI schaut sich das Outfit an …</span></div>
+    <div class="err" id="anaErr"></div>
+    <div id="anaOut" style="margin-top:16px"></div>
+  </section>
+
+  <!-- UMSTYLEN -->
+  <section class="view" id="v-style">
+    <div class="card">
+      <h2>Umstylen per Prompt</h2>
+      <p class="small">Beschreibe das neue Outfit. Gesicht, Figur, Pose und Hintergrund bleiben erhalten.</p>
+      <label for="stylePrompt">Neues Outfit</label>
+      <textarea id="stylePrompt" placeholder="Bitte enges Oberteil, weite Jeans und Pumps mit 7–8 cm Pfennigabsatz"></textarea>
+      <div class="row" id="styleChips" style="margin-top:10px"></div>
+    </div>
+    <button class="btn wide" id="styleBtn">Realistisches Bild erstellen</button>
+    <div class="status" id="styleStatus"><div class="spin"></div><span>Bild wird erstellt, das dauert 10–40 Sekunden …</span></div>
+    <div class="err" id="styleErr"></div>
+    <div id="styleOut" style="margin-top:16px"></div>
+  </section>
+
+  <!-- ANZIEHEN -->
+  <section class="view" id="v-wear">
+    <div class="card">
+      <h2>Ihr Kleiderschrank</h2>
+      <p class="small">Kleidungsstücke einzeln fotografieren (flach hingelegt oder auf dem Bügel). Bleibt nur auf diesem Gerät gespeichert.</p>
+      <div class="row" style="margin:10px 0">
+        <label class="btn dark" style="margin:0" for="wardCam">Teil fotografieren</label>
+        <label class="btn ghost" style="margin:0" for="wardGal">Aus Galerie</label>
+        <input id="wardCam" type="file" accept="image/*" capture="environment" class="hidden">
+        <input id="wardGal" type="file" accept="image/*" multiple class="hidden">
+      </div>
+      <div class="ward" id="wardGrid"></div>
+      <p class="small" id="wardHint">Tippe Teile an, um sie auszuwählen (bis zu 4).</p>
+    </div>
+    <div class="card">
+      <label for="wearExtra" style="margin-top:0">Hinweis zur Kombination (optional)</label>
+      <input id="wearExtra" type="text" placeholder="z. B. Bluse in die Hose gesteckt, Ärmel hochgekrempelt">
+    </div>
+    <button class="btn wide" id="wearBtn">Virtuell anziehen</button>
+    <div class="status" id="wearStatus"><div class="spin"></div><span>Die Teile werden angezogen …</span></div>
+    <div class="err" id="wearErr"></div>
+    <div id="wearOut" style="margin-top:16px"></div>
+  </section>
+
+  <!-- EINSTELLUNGEN -->
+  <section class="view" id="v-set">
+    <div class="card">
+      <h2>Einstellungen</h2>
+      <p class="small">Die Schlüssel bleiben nur in diesem Browser gespeichert und gehen direkt an Anthropic bzw. Google. Fotos werden nirgends sonst hochgeladen.</p>
+      <label for="kGem">Google Gemini API-Schlüssel (für Umstylen und Anziehen)</label>
+      <input id="kGem" type="password" autocomplete="off" placeholder="AIza…">
+      <p class="small">Kostenlos anlegen unter <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>. Bildbearbeitung braucht ein Konto mit hinterlegter Abrechnung (wenige Cent pro Bild).</p>
+      <label for="kAnt">Anthropic API-Schlüssel (für die Analyse, optional)</label>
+      <input id="kAnt" type="password" autocomplete="off" placeholder="sk-ant-…">
+      <p class="small">Anlegen unter <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a>. Ohne diesen Schlüssel analysiert Gemini.</p>
+      <label for="mAnt">Claude-Modell für die Analyse</label>
+      <select id="mAnt"><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (schnell, günstig)</option><option value="claude-opus-5-5">Claude Opus 5.5 (gründlichste Bewertung)</option></select>
+      <label for="mGemTxt">Gemini-Modell für die Analyse (falls kein Claude-Schlüssel)</label>
+      <input id="mGemTxt" type="text" value="gemini-flash-latest">
+      <label for="mGemImg">Gemini-Bildmodell</label>
+      <input id="mGemImg" type="text" value="gemini-3.1-flash-image">
+      <p class="small">Alternativen: gemini-nano-banana-2.1, gemini-3-pro-image (beste Qualität, teurer).</p>
+      <div class="row" style="margin-top:14px"><button class="btn" id="saveSet">Speichern</button><span class="small" id="setMsg"></span></div>
+    </div>
+    <div class="card">
+      <h3>Gut zu wissen</h3>
+      <ul class="small">
+        <li>Fotografiere und bearbeite nur mit ihrem Einverständnis; die Bilder sind KI-generiert und nicht echt.</li>
+        <li>Für das Wetter fragt der Browser einmal nach deinem Standort.</li>
+        <li>Tipp: Über „Zum Home-Bildschirm“ im Browser-Menü wird Stilcheck wie eine App gestartet.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<nav id="nav">
+  <button data-v="analyse" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.5L12 16.9 6.1 20l1.3-6.5L2.5 8.9l6.6-.8z"/></svg>Analyse</button>
+  <button data-v="style"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3"/></svg>Umstylen</button>
+  <button data-v="wear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3l3 2 3-2 5 3-2 5-2-1v11H8V10l-2 1-2-5z"/></svg>Anziehen</button>
+  <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Einstellungen</button>
+</nav>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+/* ---------- Zustand ---------- */
+const S = { photo:null /* {b64,mime,url} */, original:null, ctx:'Arbeit', wx:null, lastAna:null, sel:new Set() };
+
+const CTX = ['Weihnachtsfeier','Arbeit','Büro-Meeting','Waldspaziergang','Shopping','Restaurant','Date-Abend','Hochzeitsgast','Theater/Konzert','Freunde treffen','Sport/Freizeit','Urlaub/Städtetrip'];
+const PRESETS = [
+  'Enges schwarzes Oberteil, weite helle Jeans, nude Pumps mit 7–8 cm Pfennigabsatz',
+  'Elegantes dunkelgrünes Samtkleid, knielang, schwarze Pumps, dezente Goldkette',
+  'Business: Blazer in Camel, weiße Seidenbluse, Stoffhose, Loafer',
+  'Winterlook: Wollmantel, Rollkragenpullover, dunkle Jeans, kniehohe Stiefel',
+  'Lässig: oversized Strickpullover, Midirock, weiße Sneaker'
+];
+
+/* ---------- Navigation ---------- */
+const show = v => {
+  document.querySelectorAll('section.view').forEach(s => s.classList.toggle('on', s.id === 'v-'+v));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('photoBox').classList.toggle('hidden', v === 'set');
+  $('camIn').parentElement.classList.toggle('hidden', v === 'set');
+  scrollTo({top:0});
+};
+$('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+
+/* ---------- Bilder ---------- */
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+async function shrink(fileOrUrl, max = 1536, q = 0.88) {
+  const url = typeof fileOrUrl === 'string' ? fileOrUrl : URL.createObjectURL(fileOrUrl);
+  const img = await loadImg(url);
+  const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const dataUrl = c.toDataURL('image/jpeg', q);
+  return { b64: dataUrl.split(',')[1], mime: 'image/jpeg', url: dataUrl };
+}
+function setPhoto(p, isNew) {
+  S.photo = p; if (isNew) S.original = p;
+  $('photoImg').src = p.url; $('photoImg').classList.remove('hidden'); $('photoEmpty').classList.add('hidden');
+}
+for (const id of ['camIn','galIn']) $(id).addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  setPhoto(await shrink(f), true); e.target.value = '';
+  $('anaOut').innerHTML = ''; $('styleOut').innerHTML = ''; $('wearOut').innerHTML = '';
+});
+
+/* ---------- Anlass ---------- */
+$('ctxChips').innerHTML = CTX.map(c => `<button class="chip${c===S.ctx?' on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+$('ctxChips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  S.ctx = b.dataset.c; $('ctxChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+});
+
+/* ---------- Wetter (Open-Meteo, ohne Schlüssel) ---------- */
+const WMO = {0:'klar',1:'überwiegend klar',2:'teils bewölkt',3:'bedeckt',45:'Nebel',48:'Reifnebel',51:'leichter Nieselregen',53:'Nieselregen',55:'starker Nieselregen',56:'gefrierender Niesel',57:'gefrierender Niesel',61:'leichter Regen',63:'Regen',65:'starker Regen',66:'gefrierender Regen',67:'gefrierender Regen',71:'leichter Schneefall',73:'Schneefall',75:'starker Schneefall',77:'Schneegriesel',80:'Regenschauer',81:'Regenschauer',82:'heftige Schauer',85:'Schneeschauer',86:'Schneeschauer',95:'Gewitter',96:'Gewitter mit Hagel',99:'Gewitter mit Hagel'};
+async function loadWx(lat, lon, place) {
+  $('wxOut').textContent = 'Wetter wird geladen …';
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m&forecast_days=2&timezone=auto`;
+    const d = await (await fetch(u)).json();
+    let w;
+    if ($('wxLater').checked) {
+      const t = new Date(Date.now() + 3*3600e3); const key = d.hourly.time.findIndex(x => new Date(x) >= t);
+      const i = key < 0 ? 0 : key, h = d.hourly;
+      w = { when:'in ca. 3 Stunden', temp:h.temperature_2m[i], feels:h.apparent_temperature[i], code:h.weather_code[i], wind:h.wind_speed_10m[i], rainProb:h.precipitation_probability[i] };
+    } else {
+      const c = d.current; const hi = d.hourly.time.findIndex(x => x.slice(0,13) === c.time.slice(0,13));
+      w = { when:'jetzt', temp:c.temperature_2m, feels:c.apparent_temperature, code:c.weather_code, wind:c.wind_speed_10m, hum:c.relative_humidity_2m, rain:c.precipitation, rainProb: hi>=0 ? d.hourly.precipitation_probability[hi] : null };
+    }
+    w.desc = WMO[w.code] ?? 'unbekannt'; w.place = place || '';
+    S.wx = w; renderWx();
+  } catch (e) { $('wxOut').textContent = 'Wetter konnte nicht geladen werden: ' + e.message; }
+}
+function wxText(w) {
+  if (!w) return 'unbekannt';
+  return `${w.place ? w.place + ', ' : ''}${w.when}: ${Math.round(w.temp)} °C (gefühlt ${Math.round(w.feels)} °C), ${w.desc}, Wind ${Math.round(w.wind)} km/h${w.rainProb!=null ? ', Regenwahrscheinlichkeit ' + w.rainProb + ' %' : ''}`;
+}
+function renderWx() {
+  const w = S.wx;
+  $('wxOut').innerHTML = `<div class="wx"><b>${Math.round(w.temp)}°</b><div><div style="font-weight:600;color:var(--ink)">${esc(w.desc)} · gefühlt ${Math.round(w.feels)}°</div><div>${esc(w.place || 'Dein Standort')} · ${esc(w.when)} · Wind ${Math.round(w.wind)} km/h${w.rainProb!=null?' · Regen '+w.rainProb+' %':''}</div></div></div>`;
+}
+$('wxLoc').addEventListener('click', () => {
+  if (!navigator.geolocation) { $('wxOut').textContent = 'Standort wird von diesem Browser nicht unterstützt. Bitte Ort eingeben.'; return; }
+  $('wxOut').textContent = 'Standort wird ermittelt …';
+  navigator.geolocation.getCurrentPosition(
+    p => { ls.set('lastLoc', JSON.stringify([p.coords.latitude, p.coords.longitude])); loadWx(p.coords.latitude.toFixed(3), p.coords.longitude.toFixed(3), ''); },
+    e => { $('wxOut').textContent = 'Kein Standort (' + e.message + '). Bitte Ort eingeben.'; },
+    { enableHighAccuracy:false, timeout:12000, maximumAge:600000 });
+});
+async function cityWx() {
+  const q = $('wxCity').value.trim(); if (!q) return;
+  try {
+    const r = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=de`)).json();
+    const g = r.results?.[0]; if (!g) { $('wxOut').textContent = 'Ort nicht gefunden.'; return; }
+    ls.set('lastCity', q); loadWx(g.latitude, g.longitude, g.name);
+  } catch (e) { $('wxOut').textContent = 'Ortssuche fehlgeschlagen: ' + e.message; }
+}
+$('wxCityBtn').addEventListener('click', cityWx);
+$('wxCity').addEventListener('keydown', e => { if (e.key === 'Enter') cityWx(); });
+$('wxLater').addEventListener('change', () => { if (S.wx) $('wxLoc').click(); });
+// beim Start automatisch: letzter Standort / Ort
+{ const ll = ls.get('lastLoc', null), city = ls.get('lastCity', '');
+  if (ll) { try { const [a,b] = JSON.parse(ll); loadWx(a.toFixed(3), b.toFixed(3), ''); } catch {} }
+  else if (city) { $('wxCity').value = city; cityWx(); } }
+
+/* ---------- Einstellungen ---------- */
+const cfg = () => ({ gem: ls.get('kGem',''), ant: ls.get('kAnt',''), mAnt: ls.get('mAnt','claude-sonnet-5-5'), mGemTxt: ls.get('mGemTxt','gemini-flash-latest'), mGemImg: ls.get('mGemImg','gemini-3.1-flash-image') });
+{ const c = cfg(); $('kGem').value = c.gem; $('kAnt').value = c.ant; $('mAnt').value = c.mAnt; $('mGemTxt').value = c.mGemTxt; $('mGemImg').value = c.mGemImg; }
+$('saveSet').addEventListener('click', () => {
+  for (const k of ['kGem','kAnt','mAnt','mGemTxt','mGemImg']) ls.set(k, $(k).value.trim());
+  $('setMsg').textContent = 'Gespeichert.'; setTimeout(() => $('setMsg').textContent = '', 2500);
+});
+
+/* ---------- KI-Aufrufe ---------- */
+async function callClaude(prompt, images) {
+  const c = cfg();
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{'content-type':'application/json','x-api-key':c.ant,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body: JSON.stringify({ model:c.mAnt, max_tokens:2500, messages:[{ role:'user', content:[...images.map(i => ({type:'image',source:{type:'base64',media_type:i.mime,data:i.b64}})), {type:'text',text:prompt}] }] })
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error('Claude: ' + (d.error?.message || r.status));
+  return d.content.filter(b => b.type === 'text').map(b => b.text).join('');
+}
+async function gemini(model, parts, genCfg) {
+  const c = cfg();
+  if (!c.gem) throw new Error('Bitte zuerst unter Einstellungen einen Gemini API-Schlüssel eintragen.');
+  const body = { contents:[{ role:'user', parts }] }; if (genCfg) body.generationConfig = genCfg;
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method:'POST', headers:{'content-type':'application/json','x-goog-api-key':c.gem}, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { const e = new Error('Gemini: ' + (d.error?.message || r.status)); e.status = r.status; throw e; }
+  return d;
+}
+const gParts = d => (d.candidates?.[0]?.content?.parts) || [];
+async function callGeminiText(prompt, images) {
+  const d = await gemini(cfg().mGemTxt, [...images.map(i => ({inline_data:{mime_type:i.mime,data:i.b64}})), {text:prompt}], {responseMimeType:'application/json'});
+  return gParts(d).map(p => p.text || '').join('');
+}
+async function geminiImage(prompt, images) {
+  const parts = [{text:prompt}, ...images.map(i => ({inline_data:{mime_type:i.mime,data:i.b64}}))];
+  let d;
+  try { d = await gemini(cfg().mGemImg, parts, {responseModalities:['TEXT','IMAGE']}); }
+  catch (e) { if (e.status === 400) d = await gemini(cfg().mGemImg, parts); else throw e; }
+  const ps = gParts(d);
+  const im = ps.find(p => p.inlineData || p.inline_data);
+  if (!im) {
+    const why = d.candidates?.[0]?.finishReason || d.promptFeedback?.blockReason || '';
+    throw new Error('Es kam kein Bild zurück. ' + (ps.map(p => p.text || '').join(' ').trim() || '') + (why ? ` (Grund: ${why})` : '') + '\nTipp: Formulierung neutraler wählen oder ein anderes Foto versuchen.');
+  }
+  const x = im.inlineData || im.inline_data, mime = x.mimeType || x.mime_type || 'image/png';
+  return { b64:x.data, mime, url:`data:${mime};base64,${x.data}` };
+}
+const parseJSON = t => { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0) throw new Error('Antwort nicht lesbar:\n' + t.slice(0,400)); return JSON.parse(t.slice(a, b+1)); };
+const busy = (k, on) => { $(k+'Status').classList.toggle('on', on); $(k+'Btn').disabled = on; if (on) $(k+'Err').classList.remove('on'); };
+const fail = (k, e) => { $(k+'Err').textContent = e.message || String(e); $(k+'Err').classList.add('on'); };
+const needPhoto = k => { if (S.photo) return true; fail(k, new Error('Bitte zuerst oben ein Foto aufnehmen oder auswählen.')); return false; };
+
+/* ---------- 1) Analyse ---------- */
+const anaPrompt = () => `Du bist eine erfahrene, ehrliche Stilberaterin und Modejournalistin. Analysiere das Outfit der Frau auf dem Foto.
+Anlass: ${S.ctx}${$('ctxFree').value.trim() ? ' – ' + $('ctxFree').value.trim() : ''}
+Wetter: ${wxText(S.wx)}
+Datum: ${new Date().toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'long'})}
+
+Bewerte mit deutschen Schulnoten (1 = sehr gut, 6 = ungenügend), Zehntelnoten erlaubt (z. B. 2.3). Sei konstruktiv, respektvoll und konkret, bewerte nur Kleidung, Styling und Wirkung, nicht Körper oder Aussehen der Person.
+Antworte NUR mit JSON in genau diesem Format, Texte auf Deutsch:
+{"gesamtnote":2.3,"urteil":"ein Satz Fazit","stil":"Stilrichtung in 2-4 Wörtern","teile":["erkanntes Kleidungsstück mit Farbe", "..."],
+"teilnoten":[{"kategorie":"Passt zum Anlass","note":2.0,"kommentar":"..."},{"kategorie":"Passt zum Wetter","note":0,"kommentar":"..."},{"kategorie":"Farben","note":0,"kommentar":"..."},{"kategorie":"Schnitt & Passform","note":0,"kommentar":"..."},{"kategorie":"Kombination","note":0,"kommentar":"..."},{"kategorie":"Schuhe & Accessoires","note":0,"kommentar":"..."}],
+"staerken":["..."],"verbesserungen":["..."],
+"vorschlaege":[{"titel":"kurzer Titel","prompt":"präzise Outfit-Beschreibung für eine Bildbearbeitung, z. B. 'enger cremefarbener Rollkragenpullover, dunkelgrüne Wollhose, schwarze Stiefeletten'"}]}
+Gib 2-3 Vorschläge, die die Note verbessern würden und zu Anlass und Wetter passen.`;
+
+const fmtNote = n => (Math.round(Number(n)*10)/10).toFixed(1).replace('.', ',').replace(',0','');
+const noteWord = n => n < 1.5 ? 'sehr gut' : n < 2.5 ? 'gut' : n < 3.5 ? 'befriedigend' : n < 4.5 ? 'ausreichend' : n < 5.5 ? 'mangelhaft' : 'ungenügend';
+
+$('anaBtn').addEventListener('click', async () => {
+  if (!needPhoto('ana')) return;
+  const c = cfg();
+  if (!c.ant && !c.gem) { fail('ana', new Error('Bitte unter Einstellungen einen Anthropic- oder Gemini-Schlüssel eintragen.')); return; }
+  busy('ana', true); $('anaOut').innerHTML = '';
+  try {
+    const txt = c.ant ? await callClaude(anaPrompt(), [S.photo]) : await callGeminiText(anaPrompt(), [S.photo]);
+    const r = parseJSON(txt); S.lastAna = r; renderAna(r);
+  } catch (e) { fail('ana', e); }
+  busy('ana', false);
+});
+function renderAna(r) {
+  const g = Number(r.gesamtnote);
+  $('anaOut').innerHTML = `
+  <div class="card">
+    <div class="grade"><div class="big">${esc(fmtNote(g))}</div><div><h2 style="margin:0">${esc(noteWord(g))}</h2><div>${esc(r.urteil)}</div><div class="small" style="margin-top:4px">${esc(S.ctx)} · ${esc(r.stil || '')}</div></div></div>
+    <div>${(r.teile||[]).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
+  </div>
+  <div class="card bars"><h3>Teilnoten</h3>${(r.teilnoten||[]).map(t => `<div class="b"><div><b>${esc(t.kategorie)}</b><div class="small">${esc(t.kommentar)}</div></div><div class="n">${esc(fmtNote(t.note))}</div><div class="track"><i style="width:${Math.max(4, (6 - Number(t.note)) / 5 * 100)}%"></i></div></div>`).join('')}</div>
+  <div class="card"><h3>Gelungen</h3><ul>${(r.staerken||[]).map(s => `<li>${esc(s)}</li>`).join('')}</ul><h3 style="margin-top:12px">Besser machen</h3><ul>${(r.verbesserungen||[]).map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
+  <div class="card"><h3>Vorschläge zum Umstylen</h3>${(r.vorschlaege||[]).map((v,i) => `<div class="sug"><div><b>${esc(v.titel)}</b><div class="small">${esc(v.prompt)}</div></div><button class="btn dark" data-i="${i}">Zeigen</button></div>`).join('')}</div>`;
+  $('anaOut').querySelectorAll('.sug button').forEach(b => b.addEventListener('click', () => {
+    $('stylePrompt').value = r.vorschlaege[b.dataset.i].prompt; show('style'); $('styleBtn').click();
+  }));
+}
+
+/* ---------- 2) Umstylen ---------- */
+$('styleChips').innerHTML = PRESETS.map((p,i) => `<button class="chip" data-i="${i}">${esc(p.split(',')[0])}</button>`).join('');
+$('styleChips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $('stylePrompt').value = PRESETS[b.dataset.i]; });
+
+const KEEP = 'Keep the woman\'s face, identity, facial expression, hairstyle, skin tone, body shape and proportions, pose, camera angle, background and lighting exactly as in the original photo. Photorealistic result like an unedited smartphone photo: natural fabric folds, correct fit on her body, consistent shadows and reflections, same image framing. Do not add text or watermarks.';
+
+$('styleBtn').addEventListener('click', async () => {
+  if (!needPhoto('style')) return;
+  const p = $('stylePrompt').value.trim(); if (!p) { fail('style', new Error('Bitte ein Outfit beschreiben.')); return; }
+  busy('style', true);
+  try {
+    const out = await geminiImage(`Edit this photo realistically. Change ONLY her clothing (and shoes/accessories if mentioned) to the following outfit (described in German): "${p}". ${KEEP}`, [S.photo]);
+    renderResult('styleOut', out, p);
+  } catch (e) { fail('style', e); }
+  busy('style', false);
+});
+
+function renderResult(target, out, caption) {
+  const before = S.photo.url;
+  const box = document.createElement('div'); box.className = 'card';
+  box.innerHTML = `<div class="compare"><figure><img alt="Vorher"><figcaption>Vorher</figcaption></figure><figure><img alt="Nachher"><figcaption>Nachher · KI-generiert</figcaption></figure></div>
+  <p class="small"></p>
+  <div class="row"><a class="btn dark" download="stilcheck-${Date.now()}.jpg">Speichern</a><button class="btn ghost" data-a="use">Als Ausgangsfoto nehmen</button><button class="btn ghost" data-a="ana">Neues Outfit bewerten</button></div>`;
+  const imgs = box.querySelectorAll('img'); imgs[0].src = before; imgs[1].src = out.url;
+  box.querySelector('p').textContent = caption;
+  box.querySelector('a').href = out.url;
+  box.querySelector('[data-a=use]').addEventListener('click', async () => { setPhoto(await shrink(out.url), false); scrollTo({top:0, behavior:'smooth'}); });
+  box.querySelector('[data-a=ana]').addEventListener('click', async () => { setPhoto(await shrink(out.url), false); show('analyse'); $('anaBtn').click(); });
+  $(target).prepend(box);
+}
+
+/* ---------- 3) Kleiderschrank (IndexedDB) ---------- */
+let dbp;
+const db = () => dbp ??= new Promise((res, rej) => { const r = indexedDB.open('stilcheck', 1); r.onupgradeneeded = () => r.result.createObjectStore('ward', {keyPath:'id'}); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('ward', mode); const st = t.objectStore('ward'); const out = fn(st); t.oncomplete = () => res(out.result ?? out); t.onerror = () => rej(t.error); }); };
+let WARD = [];
+async function loadWard() { try { WARD = await tx('readonly', s => s.getAll()); } catch { WARD = []; } renderWard(); }
+function renderWard() {
+  $('wardGrid').innerHTML = WARD.map(w => `<div class="item${S.sel.has(w.id)?' on':''}" data-id="${w.id}" role="button" tabindex="0"><img alt=""><span></span><button class="x" data-del="${w.id}" aria-label="Löschen">×</button></div>`).join('');
+  $('wardGrid').querySelectorAll('.item').forEach(el => { const w = WARD.find(x => x.id === el.dataset.id); el.querySelector('img').src = w.url; el.querySelector('img').alt = w.name; el.querySelector('span').textContent = w.name; });
+  $('wardHint').textContent = WARD.length ? `${S.sel.size} von max. 4 ausgewählt. Antippen zum Auswählen.` : 'Noch keine Teile. Fotografiere z. B. eine Bluse, eine Hose oder Schuhe.';
+}
+async function addWard(files) {
+  for (const f of files) {
+    const p = await shrink(f, 1024, 0.85);
+    const name = (prompt_name(f.name));
+    const w = { id: 'w' + Date.now() + Math.random().toString(36).slice(2,6), name, ...p };
+    await tx('readwrite', s => s.put(w)); WARD.push(w);
+  }
+  renderWard();
+}
+let nameN = 1;
+const prompt_name = () => { const v = $('wardName')?.value?.trim(); return v || 'Teil ' + (WARD.length + nameN++); };
+for (const id of ['wardCam','wardGal']) $(id).addEventListener('change', async e => { if (e.target.files.length) await addWard([...e.target.files]); e.target.value = ''; });
+$('wardGrid').addEventListener('click', async e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { e.stopPropagation(); const id = del.dataset.del; await tx('readwrite', s => s.delete(id)); WARD = WARD.filter(w => w.id !== id); S.sel.delete(id); renderWard(); return; }
+  const it = e.target.closest('.item'); if (!it) return;
+  const id = it.dataset.id;
+  if (S.sel.has(id)) S.sel.delete(id); else if (S.sel.size < 4) S.sel.add(id);
+  renderWard();
+});
+$('wardGrid').addEventListener('dblclick', async e => {
+  const it = e.target.closest('.item'); if (!it) return;
+  const w = WARD.find(x => x.id === it.dataset.id); const inp = document.createElement('input'); inp.type = 'text'; inp.value = w.name;
+  const sp = it.querySelector('span'); sp.replaceWith(inp); inp.focus();
+  inp.addEventListener('blur', async () => { w.name = inp.value.trim() || w.name; await tx('readwrite', s => s.put(w)); renderWard(); });
+  inp.addEventListener('keydown', k => { if (k.key === 'Enter') inp.blur(); });
+});
+loadWard();
+
+$('wearBtn').addEventListener('click', async () => {
+  if (!needPhoto('wear')) return;
+  const items = WARD.filter(w => S.sel.has(w.id));
+  if (!items.length) { fail('wear', new Error('Bitte mindestens ein Kleidungsstück auswählen.')); return; }
+  busy('wear', true);
+  try {
+    const list = items.map((w,i) => `Image ${i+2}: clothing item "${w.name}"`).join('; ');
+    const extra = $('wearExtra').value.trim();
+    const out = await geminiImage(`Virtual try-on. Image 1 is a photo of a woman. ${list}. Dress the woman in image 1 in exactly these garments: reproduce each item's exact color, fabric, pattern, cut, length, buttons and details as shown in its photo, and fit them naturally to her body and pose. Replace the corresponding pieces she is currently wearing; keep any of her current pieces that are not replaced.${extra ? ' Styling note (German): "' + extra + '".' : ''} ${KEEP}`, [S.photo, ...items]);
+    renderResult('wearOut', out, 'Angezogen: ' + items.map(w => w.name).join(', '));
+  } catch (e) { fail('wear', e); }
+  busy('wear', false);
+});
+
+if (!cfg().gem && !cfg().ant) $('hdrInfo').textContent = 'Zuerst: Einstellungen → API-Schlüssel';
+}
+</script>
+</body>
+</html>
