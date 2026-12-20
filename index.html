@@ -168,7 +168,7 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
       <label for="mAnt">Claude-Modell für die Analyse</label>
       <select id="mAnt"><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (schnell, günstig)</option><option value="claude-opus-5-5">Claude Opus 5.5 (gründlichste Bewertung)</option></select>
       <label for="mGemTxt">Gemini-Modell für die Analyse (falls kein Claude-Schlüssel)</label>
-      <input id="mGemTxt" type="text" value="gemini-flash-latest">
+      <input id="mGemTxt" type="text" value="gemini-3-flash-preview">
       <label for="mGemImg">Gemini-Bildmodell</label>
       <input id="mGemImg" type="text" value="gemini-3.1-flash-image">
       <p class="small">Alternativen: gemini-nano-banana-2.1, gemini-3-pro-image (beste Qualität, teurer).</p>
@@ -212,6 +212,18 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NAMES = {'generativelanguage.googleapis.com':'Google Gemini','api.anthropic.com':'Anthropic (Claude)','api.open-meteo.com':'Wetterdienst','geocoding-api.open-meteo.com':'Ortssuche'};
+async function net(url, opts) {
+  for (let i = 0; ; i++) {
+    try { return await window.fetch(url, opts); }
+    catch (e) {
+      if (i < 1) { await new Promise(r => setTimeout(r, 1500)); continue; }
+      const who = NAMES[new URL(url).host] || new URL(url).host;
+      const err = new Error(`Keine Verbindung zu ${who} (${e.message}).\nBitte prüfen: Internet an? Stilcheck während der Erstellung geöffnet lassen und nicht in eine andere App wechseln. Inhaltsblocker oder VPN für diese Seite ausschalten und nochmal tippen.`);
+      err.status = 0; throw err;
+    }
+  }
+}
 const ls = {get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 
 /* ---------- Zustand ---------- */
@@ -271,7 +283,7 @@ async function loadWx(lat, lon, place) {
   $('wxOut').textContent = 'Wetter wird geladen …';
   try {
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m&forecast_days=2&timezone=auto`;
-    const d = await (await fetch(u)).json();
+    const d = await (await net(u)).json();
     let w;
     if ($('wxLater').checked) {
       const t = new Date(Date.now() + 3*3600e3); const key = d.hourly.time.findIndex(x => new Date(x) >= t);
@@ -304,7 +316,7 @@ $('wxLoc').addEventListener('click', () => {
 async function cityWx() {
   const q = $('wxCity').value.trim(); if (!q) return;
   try {
-    const r = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=de`)).json();
+    const r = await (await net(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=de`)).json();
     const g = r.results?.[0]; if (!g) { $('wxOut').textContent = 'Ort nicht gefunden.'; return; }
     ls.set('lastCity', q); loadWx(g.latitude, g.longitude, g.name);
   } catch (e) { $('wxOut').textContent = 'Ortssuche fehlgeschlagen: ' + e.message; }
@@ -318,7 +330,7 @@ $('wxLater').addEventListener('change', () => { if (S.wx) $('wxLoc').click(); })
   else if (city) { $('wxCity').value = city; cityWx(); } }
 
 /* ---------- Einstellungen ---------- */
-const cfg = () => ({ gem: ls.get('kGem',''), ant: ls.get('kAnt',''), mAnt: ls.get('mAnt','claude-sonnet-5-5'), mGemTxt: ls.get('mGemTxt','gemini-flash-latest'), mGemImg: ls.get('mGemImg','gemini-3.1-flash-image') });
+const cfg = () => ({ gem: ls.get('kGem',''), ant: ls.get('kAnt',''), mAnt: ls.get('mAnt','claude-sonnet-5-5'), mGemTxt: ls.get('mGemTxt','gemini-3-flash-preview'), mGemImg: ls.get('mGemImg','gemini-3.1-flash-image') });
 { const c = cfg(); $('kGem').value = c.gem; $('kAnt').value = c.ant; $('mAnt').value = c.mAnt; $('mGemTxt').value = c.mGemTxt; $('mGemImg').value = c.mGemImg; }
 $('saveSet').addEventListener('click', () => {
   for (const k of ['kGem','kAnt','mAnt','mGemTxt','mGemImg']) ls.set(k, $(k).value.trim());
@@ -328,7 +340,7 @@ $('saveSet').addEventListener('click', () => {
 /* ---------- KI-Aufrufe ---------- */
 async function callClaude(prompt, images) {
   const c = cfg();
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await net('https://api.anthropic.com/v1/messages', {
     method:'POST',
     headers:{'content-type':'application/json','x-api-key':c.ant,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body: JSON.stringify({ model:c.mAnt, max_tokens:2500, messages:[{ role:'user', content:[...images.map(i => ({type:'image',source:{type:'base64',media_type:i.mime,data:i.b64}})), {type:'text',text:prompt}] }] })
@@ -341,7 +353,7 @@ async function gemini(model, parts, genCfg) {
   const c = cfg();
   if (!c.gem) throw new Error('Bitte zuerst unter Einstellungen einen Gemini API-Schlüssel eintragen.');
   const body = { contents:[{ role:'user', parts }] }; if (genCfg) body.generationConfig = genCfg;
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+  const r = await net(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method:'POST', headers:{'content-type':'application/json','x-goog-api-key':c.gem}, body: JSON.stringify(body) });
   const d = await r.json();
   if (!r.ok) {
@@ -525,7 +537,7 @@ $('setupSave').addEventListener('click', async () => {
   const k = $('setupKey').value.trim(); if (!k) { $('setupMsg').textContent = 'Bitte zuerst den Schlüssel einfügen.'; return; }
   $('setupMsg').textContent = 'Prüfe Schlüssel …';
   try {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {headers:{'x-goog-api-key':k}});
+    const r = await net('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {headers:{'x-goog-api-key':k}});
     if (!r.ok) throw new Error((await r.json()).error?.message || r.status);
     ls.set('kGem', k); $('kGem').value = k;
     $('setupMsg').textContent = 'Passt! Schlüssel gespeichert.'; setTimeout(() => setup(false), 1200);
