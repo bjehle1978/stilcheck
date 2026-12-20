@@ -77,7 +77,7 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
 </head>
 <body>
 <header>
-  <h1>Stil<span>check</span> <small style="font:500 12px Inter,sans-serif;color:#999">v6</small></h1>
+  <h1>Stil<span>check</span> <small style="font:500 12px Inter,sans-serif;color:#999">v7</small></h1>
   <button class="btn ghost" id="hdrSet" style="color:#fff;border-color:#555;min-height:44px;padding:8px 14px">⚙ Einstellungen</button>
 </header>
 
@@ -177,10 +177,10 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
       <h2>Einstellungen</h2>
       <p class="small">Die Schlüssel bleiben nur in diesem Browser gespeichert und gehen direkt an Anthropic bzw. Google. Fotos werden nirgends sonst hochgeladen.</p>
       <label for="kGem">Google Gemini API-Schlüssel (für Umstylen und Anziehen)</label>
-      <input id="kGem" type="password" autocomplete="off" placeholder="Schlüssel hier einfügen">
+      <input id="kGem" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-family:monospace" placeholder="Schlüssel hier einfügen">
       <p class="small">Kostenlos anlegen unter <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>. Bildbearbeitung braucht ein Konto mit hinterlegter Abrechnung (wenige Cent pro Bild).</p>
       <label for="kAnt">Anthropic API-Schlüssel (für die Analyse, optional)</label>
-      <input id="kAnt" type="password" autocomplete="off" placeholder="sk-ant-…">
+      <input id="kAnt" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-family:monospace" placeholder="sk-ant-…">
       <p class="small">Anlegen unter <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a>. Ohne diesen Schlüssel analysiert Gemini.</p>
       <label for="brands">Ihre Lieblingsmarken (für Bewertung und Vorschläge)</label>
       <input id="brands" type="text" value="OPUS, someday">
@@ -210,7 +210,7 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
     <h2 id="setupT">Willkommen bei Stilcheck</h2>
     <p>Zum Start brauche ich einmal deinen Google-Gemini-Schlüssel. Kopiere ihn in AI Studio und füge ihn hier ein.</p>
     <label for="setupKey">Gemini-Schlüssel</label>
-    <input id="setupKey" type="password" autocomplete="off" placeholder="Schlüssel hier einfügen">
+    <input id="setupKey" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-family:monospace" placeholder="Schlüssel hier einfügen">
     <div class="row" style="margin-top:12px">
       <button class="btn dark" id="setupPaste">Aus Zwischenablage einfügen</button>
       <button class="btn" id="setupSave">Speichern und prüfen</button>
@@ -362,7 +362,7 @@ $('pAge').addEventListener('input', e => ls.set('pAge', e.target.value.replace(/
 const cfg = () => ({ gem: ls.get('kGem',''), ant: ls.get('kAnt',''), mAnt: ls.get('mAnt','claude-sonnet-5-5'), mGemTxt: ls.get('mGemTxt','gemini-3-flash-preview'), mGemImg: ls.get('mGemImg','gemini-3.1-flash-image'), brands: ls.get('brands','OPUS, someday') });
 { const c = cfg(); $('kGem').value = c.gem; $('kAnt').value = c.ant; $('mAnt').value = c.mAnt; $('mGemTxt').value = c.mGemTxt; $('mGemImg').value = c.mGemImg; $('brands').value = c.brands; }
 $('saveSet').addEventListener('click', () => {
-  for (const k of ['kGem','kAnt','mAnt','mGemTxt','mGemImg','brands']) ls.set(k, $(k).value.trim());
+  for (const k of ['kGem','kAnt','mAnt','mGemTxt','mGemImg','brands']) ls.set(k, /^k/.test(k) ? $(k).value.replace(/[\s"'„“]/g, '') : $(k).value.trim());
   $('setMsg').textContent = 'Gespeichert.'; setTimeout(() => $('setMsg').textContent = '', 2500);
 });
 
@@ -581,7 +581,7 @@ $('setupPaste').addEventListener('click', async () => {
   catch { $('setupMsg').textContent = 'Bitte ins Feld lange drücken und „Einfügen“ wählen.'; $('setupKey').focus(); }
 });
 $('setupSave').addEventListener('click', async () => {
-  const k = $('setupKey').value.trim(); if (!k) { $('setupMsg').textContent = 'Bitte zuerst den Schlüssel einfügen.'; return; }
+  const k = $('setupKey').value.replace(/[\s"'„“]/g, ''); $('setupKey').value = k; if (!k) { $('setupMsg').textContent = 'Bitte zuerst den Schlüssel einfügen.'; return; }
   $('setupMsg').textContent = 'Prüfe Schlüssel …';
   try {
     const r = await net('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {headers:{'x-goog-api-key':k}});
