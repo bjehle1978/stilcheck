@@ -78,7 +78,7 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
 <body>
 <header>
   <h1>Stil<span>check</span></h1>
-  <span class="small" style="color:#bbb" id="hdrInfo">Analyse · Umstylen · Anziehen</span>
+  <button class="btn ghost" id="hdrSet" style="color:#fff;border-color:#555;min-height:44px;padding:8px 14px">⚙ Einstellungen</button>
 </header>
 
 <main>
@@ -160,7 +160,7 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
       <h2>Einstellungen</h2>
       <p class="small">Die Schlüssel bleiben nur in diesem Browser gespeichert und gehen direkt an Anthropic bzw. Google. Fotos werden nirgends sonst hochgeladen.</p>
       <label for="kGem">Google Gemini API-Schlüssel (für Umstylen und Anziehen)</label>
-      <input id="kGem" type="password" autocomplete="off" placeholder="AIza…">
+      <input id="kGem" type="password" autocomplete="off" placeholder="Schlüssel hier einfügen">
       <p class="small">Kostenlos anlegen unter <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>. Bildbearbeitung braucht ein Konto mit hinterlegter Abrechnung (wenige Cent pro Bild).</p>
       <label for="kAnt">Anthropic API-Schlüssel (für die Analyse, optional)</label>
       <input id="kAnt" type="password" autocomplete="off" placeholder="sk-ant-…">
@@ -184,6 +184,22 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
     </div>
   </section>
 </main>
+
+<div id="setup" class="hidden" role="dialog" aria-modal="true" aria-labelledby="setupT" style="position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--bg);border-radius:20px;padding:22px;max-width:480px;width:100%">
+    <h2 id="setupT">Willkommen bei Stilcheck</h2>
+    <p>Zum Start brauche ich einmal deinen Google-Gemini-Schlüssel. Kopiere ihn in AI Studio und füge ihn hier ein.</p>
+    <label for="setupKey">Gemini-Schlüssel</label>
+    <input id="setupKey" type="password" autocomplete="off" placeholder="Schlüssel hier einfügen">
+    <div class="row" style="margin-top:12px">
+      <button class="btn dark" id="setupPaste">Aus Zwischenablage einfügen</button>
+      <button class="btn" id="setupSave">Speichern und prüfen</button>
+    </div>
+    <p class="small" id="setupMsg" style="margin-top:10px"></p>
+    <p class="small">Noch keinen Schlüssel? <a href="https://aistudio.google.com/apikey">Hier anlegen</a>. Er bleibt nur auf diesem Handy gespeichert.</p>
+    <button class="btn ghost" id="setupLater" style="margin-top:6px">Später</button>
+  </div>
+</div>
 
 <nav id="nav">
   <button data-v="analyse" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.5L12 16.9 6.1 20l1.3-6.5L2.5 8.9l6.6-.8z"/></svg>Analyse</button>
@@ -328,19 +344,33 @@ async function gemini(model, parts, genCfg) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method:'POST', headers:{'content-type':'application/json','x-goog-api-key':c.gem}, body: JSON.stringify(body) });
   const d = await r.json();
-  if (!r.ok) { const e = new Error('Gemini: ' + (d.error?.message || r.status)); e.status = r.status; throw e; }
+  if (!r.ok) {
+    let msg = d.error?.message || String(r.status);
+    if (r.status === 429 && /quota|billing/i.test(msg)) msg = 'Dein Gemini-Konto hat für dieses Modell kein Guthaben. Bildbearbeitung braucht eine hinterlegte Abrechnung: In AI Studio beim Schlüssel auf „Abrechnung einrichten“ tippen.';
+    else if (r.status === 503) msg = 'Google ist gerade überlastet. Bitte in einer Minute nochmal versuchen.';
+    const e = new Error('Gemini: ' + msg); e.status = r.status; throw e; }
   return d;
 }
 const gParts = d => (d.candidates?.[0]?.content?.parts) || [];
+const retryable = e => [404, 429, 500, 503].includes(e.status) && !/quota|billing/i.test(e.message);
+async function withFallback(models, fn) {
+  let last;
+  for (const m of [...new Set(models.filter(Boolean))]) {
+    try { return await fn(m); } catch (e) { last = e; if (!retryable(e)) throw e; }
+  }
+  throw last;
+}
 async function callGeminiText(prompt, images) {
-  const d = await gemini(cfg().mGemTxt, [...images.map(i => ({inline_data:{mime_type:i.mime,data:i.b64}})), {text:prompt}], {responseMimeType:'application/json'});
+  const parts = [...images.map(i => ({inline_data:{mime_type:i.mime,data:i.b64}})), {text:prompt}];
+  const d = await withFallback([cfg().mGemTxt, 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'], m => gemini(m, parts, {responseMimeType:'application/json'}));
   return gParts(d).map(p => p.text || '').join('');
 }
 async function geminiImage(prompt, images) {
   const parts = [{text:prompt}, ...images.map(i => ({inline_data:{mime_type:i.mime,data:i.b64}}))];
-  let d;
-  try { d = await gemini(cfg().mGemImg, parts, {responseModalities:['TEXT','IMAGE']}); }
-  catch (e) { if (e.status === 400) d = await gemini(cfg().mGemImg, parts); else throw e; }
+  const d = await withFallback([cfg().mGemImg, 'gemini-3.1-flash-image', 'gemini-nano-banana-2.1', 'gemini-2.5-flash-image'], async m => {
+    try { return await gemini(m, parts, {responseModalities:['TEXT','IMAGE']}); }
+    catch (e) { if (e.status === 400) return await gemini(m, parts); throw e; }
+  });
   const ps = gParts(d);
   const im = ps.find(p => p.inlineData || p.inline_data);
   if (!im) {
@@ -483,7 +513,24 @@ $('wearBtn').addEventListener('click', async () => {
   busy('wear', false);
 });
 
-if (!cfg().gem && !cfg().ant) $('hdrInfo').textContent = 'Zuerst: Einstellungen → API-Schlüssel';
+$('hdrSet').addEventListener('click', () => show('set'));
+const setup = on => $('setup').classList.toggle('hidden', !on);
+if (!cfg().gem && !cfg().ant) setup(true);
+$('setupLater').addEventListener('click', () => setup(false));
+$('setupPaste').addEventListener('click', async () => {
+  try { $('setupKey').value = (await navigator.clipboard.readText()).trim(); $('setupMsg').textContent = 'Eingefügt.'; }
+  catch { $('setupMsg').textContent = 'Bitte ins Feld lange drücken und „Einfügen“ wählen.'; $('setupKey').focus(); }
+});
+$('setupSave').addEventListener('click', async () => {
+  const k = $('setupKey').value.trim(); if (!k) { $('setupMsg').textContent = 'Bitte zuerst den Schlüssel einfügen.'; return; }
+  $('setupMsg').textContent = 'Prüfe Schlüssel …';
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {headers:{'x-goog-api-key':k}});
+    if (!r.ok) throw new Error((await r.json()).error?.message || r.status);
+    ls.set('kGem', k); $('kGem').value = k;
+    $('setupMsg').textContent = 'Passt! Schlüssel gespeichert.'; setTimeout(() => setup(false), 1200);
+  } catch (e) { $('setupMsg').textContent = 'Der Schlüssel funktioniert nicht: ' + e.message; }
+});
 }
 </script>
 </body>
