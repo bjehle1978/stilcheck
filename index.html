@@ -77,7 +77,7 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
 </head>
 <body>
 <header>
-  <h1>Stil<span>check</span> <small style="font:500 12px Inter,sans-serif;color:#999">v7</small></h1>
+  <h1>Stil<span>check</span> <small style="font:500 12px Inter,sans-serif;color:#999">v8</small></h1>
   <button class="btn ghost" id="hdrSet" style="color:#fff;border-color:#555;min-height:44px;padding:8px 14px">⚙ Einstellungen</button>
 </header>
 
@@ -359,10 +359,11 @@ const P = () => {
 $('pGender').value = ls.get('pGender','w'); $('pAge').value = ls.get('pAge','');
 $('pGender').addEventListener('change', e => ls.set('pGender', e.target.value));
 $('pAge').addEventListener('input', e => ls.set('pAge', e.target.value.replace(/\D/g,'')));
-const cfg = () => ({ gem: ls.get('kGem',''), ant: ls.get('kAnt',''), mAnt: ls.get('mAnt','claude-sonnet-5-5'), mGemTxt: ls.get('mGemTxt','gemini-3-flash-preview'), mGemImg: ls.get('mGemImg','gemini-3.1-flash-image'), brands: ls.get('brands','OPUS, someday') });
+const clean = k => k.replace(/[\s"'„“`]/g, '');
+const cfg = () => ({ gem: clean(ls.get('kGem','')), ant: clean(ls.get('kAnt','')), mAnt: ls.get('mAnt','claude-sonnet-5-5'), mGemTxt: ls.get('mGemTxt','gemini-3-flash-preview'), mGemImg: ls.get('mGemImg','gemini-3.1-flash-image'), brands: ls.get('brands','OPUS, someday') });
 { const c = cfg(); $('kGem').value = c.gem; $('kAnt').value = c.ant; $('mAnt').value = c.mAnt; $('mGemTxt').value = c.mGemTxt; $('mGemImg').value = c.mGemImg; $('brands').value = c.brands; }
 $('saveSet').addEventListener('click', () => {
-  for (const k of ['kGem','kAnt','mAnt','mGemTxt','mGemImg','brands']) ls.set(k, /^k/.test(k) ? $(k).value.replace(/[\s"'„“]/g, '') : $(k).value.trim());
+  for (const k of ['kGem','kAnt','mAnt','mGemTxt','mGemImg','brands']) ls.set(k, /^k/.test(k) ? $(k).value.replace(/[\s"'„“`]/g, '') : $(k).value.trim());
   $('setMsg').textContent = 'Gespeichert.'; setTimeout(() => $('setMsg').textContent = '', 2500);
 });
 
@@ -388,6 +389,7 @@ async function gemini(model, parts, genCfg) {
   if (!r.ok) {
     let msg = d.error?.message || String(r.status);
     if (r.status === 429 && /quota|billing/i.test(msg)) msg = 'Dein Gemini-Konto hat für dieses Modell kein Guthaben. Bildbearbeitung braucht eine hinterlegte Abrechnung: In AI Studio beim Schlüssel auf „Abrechnung einrichten“ tippen.';
+    else if (/API key not valid|API_KEY_INVALID/i.test(msg)) { msg = 'Der gespeicherte Schlüssel ist ungültig. Bitte neu einfügen.'; setTimeout(() => { $('setupKey').value = ''; $('setupMsg').textContent = 'Der bisher gespeicherte Schlüssel wurde von Google abgelehnt.'; setup(true); }, 300); }
     else if (r.status === 503) msg = 'Google ist gerade überlastet. Bitte in einer Minute nochmal versuchen.';
     const e = new Error('Gemini: ' + msg); e.status = r.status; throw e; }
   return d;
@@ -581,7 +583,7 @@ $('setupPaste').addEventListener('click', async () => {
   catch { $('setupMsg').textContent = 'Bitte ins Feld lange drücken und „Einfügen“ wählen.'; $('setupKey').focus(); }
 });
 $('setupSave').addEventListener('click', async () => {
-  const k = $('setupKey').value.replace(/[\s"'„“]/g, ''); $('setupKey').value = k; if (!k) { $('setupMsg').textContent = 'Bitte zuerst den Schlüssel einfügen.'; return; }
+  const k = $('setupKey').value.replace(/[\s"'„“`]/g, ''); $('setupKey').value = k; if (!k) { $('setupMsg').textContent = 'Bitte zuerst den Schlüssel einfügen.'; return; }
   $('setupMsg').textContent = 'Prüfe Schlüssel …';
   try {
     const r = await net('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {headers:{'x-goog-api-key':k}});
