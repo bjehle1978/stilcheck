@@ -77,7 +77,7 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
 </head>
 <body>
 <header>
-  <h1>Stil<span>check</span> <small style="font:500 12px Inter,sans-serif;color:#999">v4</small></h1>
+  <h1>Stil<span>check</span> <small style="font:500 12px Inter,sans-serif;color:#999">v5</small></h1>
   <button class="btn ghost" id="hdrSet" style="color:#fff;border-color:#555;min-height:44px;padding:8px 14px">⚙ Einstellungen</button>
 </header>
 
@@ -165,6 +165,9 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
       <label for="kAnt">Anthropic API-Schlüssel (für die Analyse, optional)</label>
       <input id="kAnt" type="password" autocomplete="off" placeholder="sk-ant-…">
       <p class="small">Anlegen unter <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a>. Ohne diesen Schlüssel analysiert Gemini.</p>
+      <label for="brands">Ihre Lieblingsmarken (für Bewertung und Vorschläge)</label>
+      <input id="brands" type="text" value="OPUS, someday">
+      <p class="small">Mit Komma trennen. Die KI orientiert Vorschläge und Umstyling am Stil dieser Marken.</p>
       <label for="mAnt">Claude-Modell für die Analyse</label>
       <select id="mAnt"><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (schnell, günstig)</option><option value="claude-opus-5-5">Claude Opus 5.5 (gründlichste Bewertung)</option></select>
       <label for="mGemTxt">Gemini-Modell für die Analyse (falls kein Claude-Schlüssel)</label>
@@ -330,10 +333,10 @@ $('wxLater').addEventListener('change', () => { if (S.wx) $('wxLoc').click(); })
   else if (city) { $('wxCity').value = city; cityWx(); } }
 
 /* ---------- Einstellungen ---------- */
-const cfg = () => ({ gem: ls.get('kGem',''), ant: ls.get('kAnt',''), mAnt: ls.get('mAnt','claude-sonnet-5-5'), mGemTxt: ls.get('mGemTxt','gemini-3-flash-preview'), mGemImg: ls.get('mGemImg','gemini-3.1-flash-image') });
-{ const c = cfg(); $('kGem').value = c.gem; $('kAnt').value = c.ant; $('mAnt').value = c.mAnt; $('mGemTxt').value = c.mGemTxt; $('mGemImg').value = c.mGemImg; }
+const cfg = () => ({ gem: ls.get('kGem',''), ant: ls.get('kAnt',''), mAnt: ls.get('mAnt','claude-sonnet-5-5'), mGemTxt: ls.get('mGemTxt','gemini-3-flash-preview'), mGemImg: ls.get('mGemImg','gemini-3.1-flash-image'), brands: ls.get('brands','OPUS, someday') });
+{ const c = cfg(); $('kGem').value = c.gem; $('kAnt').value = c.ant; $('mAnt').value = c.mAnt; $('mGemTxt').value = c.mGemTxt; $('mGemImg').value = c.mGemImg; $('brands').value = c.brands; }
 $('saveSet').addEventListener('click', () => {
-  for (const k of ['kGem','kAnt','mAnt','mGemTxt','mGemImg']) ls.set(k, $(k).value.trim());
+  for (const k of ['kGem','kAnt','mAnt','mGemTxt','mGemImg','brands']) ls.set(k, $(k).value.trim());
   $('setMsg').textContent = 'Gespeichert.'; setTimeout(() => $('setMsg').textContent = '', 2500);
 });
 
@@ -401,6 +404,7 @@ const needPhoto = k => { if (S.photo) return true; fail(k, new Error('Bitte zuer
 const anaPrompt = () => `Du bist eine erfahrene, ehrliche Stilberaterin und Modejournalistin. Analysiere das Outfit der Frau auf dem Foto.
 Anlass: ${S.ctx}${$('ctxFree').value.trim() ? ' – ' + $('ctxFree').value.trim() : ''}
 Wetter: ${wxText(S.wx)}
+Ihre Lieblingsmarken: ${cfg().brands || 'keine angegeben'} – sie mag deren Stil. Berücksichtige diese Stilwelt bei Bewertung und vor allem bei den Vorschlägen (Teile, Schnitte, Farben, wie sie diese Marken typischerweise anbieten; nenne gern die Marke dazu).
 Datum: ${new Date().toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'long'})}
 
 Bewerte mit deutschen Schulnoten (1 = sehr gut, 6 = ungenügend), Zehntelnoten erlaubt (z. B. 2.3). Sei konstruktiv, respektvoll und konkret, bewerte nur Kleidung, Styling und Wirkung, nicht Körper oder Aussehen der Person.
@@ -451,7 +455,7 @@ $('styleBtn').addEventListener('click', async () => {
   const p = $('stylePrompt').value.trim(); if (!p) { fail('style', new Error('Bitte ein Outfit beschreiben.')); return; }
   busy('style', true);
   try {
-    const out = await geminiImage(`Edit this photo realistically. Change ONLY her clothing (and shoes/accessories if mentioned) to the following outfit (described in German): "${p}". ${KEEP}`, [S.photo]);
+    const out = await geminiImage(`Edit this photo realistically. Change ONLY her clothing (and shoes/accessories if mentioned) to the following outfit (described in German): "${p}".${cfg().brands ? ` Interpret the pieces in the typical design language of the fashion brands ${cfg().brands} (their cuts, fabrics and colour palettes), without visible logos.` : ''} ${KEEP}`, [S.photo]);
     renderResult('styleOut', out, p);
   } catch (e) { fail('style', e); }
   busy('style', false);
