@@ -77,7 +77,7 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
 </head>
 <body>
 <header>
-  <h1>Stil<span>check</span> <small style="font:500 12px Inter,sans-serif;color:#999">v5</small></h1>
+  <h1>Stil<span>check</span> <small style="font:500 12px Inter,sans-serif;color:#999">v6</small></h1>
   <button class="btn ghost" id="hdrSet" style="color:#fff;border-color:#555;min-height:44px;padding:8px 14px">⚙ Einstellungen</button>
 </header>
 
@@ -93,6 +93,13 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
 
   <!-- ANALYSE -->
   <section class="view on" id="v-analyse">
+    <div class="card">
+      <h2>Person</h2>
+      <div class="row">
+        <div style="flex:1 1 140px"><label for="pGender" style="margin-top:0">Geschlecht</label><select id="pGender"><option value="w">Frau</option><option value="m">Mann</option><option value="d">Divers</option></select></div>
+        <div style="flex:1 1 100px"><label for="pAge" style="margin-top:0">Alter</label><input id="pAge" type="text" inputmode="numeric" placeholder="z. B. 45"></div>
+      </div>
+    </div>
     <div class="card">
       <h2>Anlass</h2>
       <div class="row" id="ctxChips"></div>
@@ -123,6 +130,16 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
       <label for="stylePrompt">Neues Outfit</label>
       <textarea id="stylePrompt" placeholder="Bitte enges Oberteil, weite Jeans und Pumps mit 7–8 cm Pfennigabsatz"></textarea>
       <div class="row" id="styleChips" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h3>Vorlage-Bild (optional)</h3>
+      <p class="small">Ein Outfit-Foto, z. B. aus einem Shop, Katalog oder Instagram. Die Person wird dann genau so gestylt. Der Text oben ist dann optional und ergänzt die Vorlage.</p>
+      <div class="row" style="margin:10px 0">
+        <label class="btn dark" style="margin:0" for="refIn">Vorlage wählen</label>
+        <input id="refIn" type="file" accept="image/*" class="hidden">
+        <button class="btn ghost hidden" id="refDel">Vorlage entfernen</button>
+      </div>
+      <img id="refImg" class="hidden" alt="Vorlage" style="max-width:180px;border-radius:12px;display:block">
     </div>
     <button class="btn wide" id="styleBtn">Realistisches Bild erstellen</button>
     <div class="status" id="styleStatus"><div class="spin"></div><span>Bild wird erstellt, das dauert 10–40 Sekunden …</span></div>
@@ -333,6 +350,15 @@ $('wxLater').addEventListener('change', () => { if (S.wx) $('wxLoc').click(); })
   else if (city) { $('wxCity').value = city; cityWx(); } }
 
 /* ---------- Einstellungen ---------- */
+const P = () => {
+  const g = ls.get('pGender','w'), a = ls.get('pAge','').trim();
+  const en = g === 'm' ? {n:'man',his:'his',he:'he'} : g === 'd' ? {n:'person',his:'their',he:'they'} : {n:'woman',his:'her',he:'she'};
+  const de = g === 'm' ? 'des Mannes' : g === 'd' ? 'der Person' : 'der Frau';
+  return { ...en, de, age:a, enDesc: `${a ? a + '-year-old ' : ''}${en.n}`, deAge: a ? `, Alter ca. ${a} Jahre` : '' };
+};
+$('pGender').value = ls.get('pGender','w'); $('pAge').value = ls.get('pAge','');
+$('pGender').addEventListener('change', e => ls.set('pGender', e.target.value));
+$('pAge').addEventListener('input', e => ls.set('pAge', e.target.value.replace(/\D/g,'')));
 const cfg = () => ({ gem: ls.get('kGem',''), ant: ls.get('kAnt',''), mAnt: ls.get('mAnt','claude-sonnet-5-5'), mGemTxt: ls.get('mGemTxt','gemini-3-flash-preview'), mGemImg: ls.get('mGemImg','gemini-3.1-flash-image'), brands: ls.get('brands','OPUS, someday') });
 { const c = cfg(); $('kGem').value = c.gem; $('kAnt').value = c.ant; $('mAnt').value = c.mAnt; $('mGemTxt').value = c.mGemTxt; $('mGemImg').value = c.mGemImg; $('brands').value = c.brands; }
 $('saveSet').addEventListener('click', () => {
@@ -401,7 +427,7 @@ const fail = (k, e) => { $(k+'Err').textContent = e.message || String(e); $(k+'E
 const needPhoto = k => { if (S.photo) return true; fail(k, new Error('Bitte zuerst oben ein Foto aufnehmen oder auswählen.')); return false; };
 
 /* ---------- 1) Analyse ---------- */
-const anaPrompt = () => `Du bist eine erfahrene, ehrliche Stilberaterin und Modejournalistin. Analysiere das Outfit der Frau auf dem Foto.
+const anaPrompt = () => `Du bist eine erfahrene, ehrliche Stilberaterin und Modejournalistin. Analysiere das Outfit ${P().de} auf dem Foto${P().deAge}. Berücksichtige, was zu Geschlecht und Alter stilistisch gut passt, ohne Klischees.
 Anlass: ${S.ctx}${$('ctxFree').value.trim() ? ' – ' + $('ctxFree').value.trim() : ''}
 Wetter: ${wxText(S.wx)}
 Ihre Lieblingsmarken: ${cfg().brands || 'keine angegeben'} – sie mag deren Stil. Berücksichtige diese Stilwelt bei Bewertung und vor allem bei den Vorschlägen (Teile, Schnitte, Farben, wie sie diese Marken typischerweise anbieten; nenne gern die Marke dazu).
@@ -448,15 +474,25 @@ function renderAna(r) {
 $('styleChips').innerHTML = PRESETS.map((p,i) => `<button class="chip" data-i="${i}">${esc(p.split(',')[0])}</button>`).join('');
 $('styleChips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) $('stylePrompt').value = PRESETS[b.dataset.i]; });
 
-const KEEP = 'Keep the woman\'s face, identity, facial expression, hairstyle, skin tone, body shape and proportions, pose, camera angle, background and lighting exactly as in the original photo. Photorealistic result like an unedited smartphone photo: natural fabric folds, correct fit on her body, consistent shadows and reflections, same image framing. Do not add text or watermarks.';
+const KEEP = () => { const p = P(); return `The person is a ${p.enDesc}. Keep the ${p.n}'s face, identity, age, facial expression, hairstyle, skin tone, body shape and proportions, pose, camera angle, background and lighting exactly as in the original photo. Photorealistic result like an unedited smartphone photo: natural fabric folds, correct fit on ${p.his} body, consistent shadows and reflections, same image framing. Do not add text or watermarks.`; };
 
 $('styleBtn').addEventListener('click', async () => {
   if (!needPhoto('style')) return;
-  const p = $('stylePrompt').value.trim(); if (!p) { fail('style', new Error('Bitte ein Outfit beschreiben.')); return; }
+  const p = $('stylePrompt').value.trim();
+  if (!p && !S.ref) { fail('style', new Error('Bitte ein Outfit beschreiben oder ein Vorlage-Bild wählen.')); return; }
   busy('style', true);
   try {
-    const out = await geminiImage(`Edit this photo realistically. Change ONLY her clothing (and shoes/accessories if mentioned) to the following outfit (described in German): "${p}".${cfg().brands ? ` Interpret the pieces in the typical design language of the fashion brands ${cfg().brands} (their cuts, fabrics and colour palettes), without visible logos.` : ''} ${KEEP}`, [S.photo]);
-    renderResult('styleOut', out, p);
+    const pp = P(), brand = cfg().brands ? ` Interpret the pieces in the typical design language of the fashion brands ${cfg().brands} (their cuts, fabrics and colour palettes), without visible logos.` : '';
+    let prompt, imgs;
+    if (S.ref) {
+      prompt = `Image 1 is a photo of a ${pp.enDesc}. Image 2 is an outfit reference (the person in it, if any, is NOT the subject; ignore their face, body and background). Edit image 1 realistically: dress the ${pp.n} from image 1 in the outfit shown in image 2, reproducing its garments, colours, fabrics, patterns, cut, layering, shoes and accessories as closely as possible, adapted naturally to ${pp.his} body and pose.${p ? ` Additional wishes (German): "${p}".` : ''} ${KEEP()}`;
+      imgs = [S.photo, S.ref];
+    } else {
+      prompt = `Edit this photo realistically. Change ONLY ${pp.his} clothing (and shoes/accessories if mentioned) to the following outfit (described in German): "${p}".${brand} ${KEEP()}`;
+      imgs = [S.photo];
+    }
+    const out = await geminiImage(prompt, imgs);
+    renderResult('styleOut', out, (S.ref ? 'Nach Vorlage' : '') + (S.ref && p ? ': ' : '') + p);
   } catch (e) { fail('style', e); }
   busy('style', false);
 });
@@ -474,6 +510,13 @@ function renderResult(target, out, caption) {
   box.querySelector('[data-a=ana]').addEventListener('click', async () => { setPhoto(await shrink(out.url), false); show('analyse'); $('anaBtn').click(); });
   $(target).prepend(box);
 }
+
+$('refIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  S.ref = await shrink(f, 1280, 0.88); e.target.value = '';
+  $('refImg').src = S.ref.url; $('refImg').classList.remove('hidden'); $('refDel').classList.remove('hidden');
+});
+$('refDel').addEventListener('click', () => { S.ref = null; $('refImg').classList.add('hidden'); $('refDel').classList.add('hidden'); });
 
 /* ---------- 3) Kleiderschrank (IndexedDB) ---------- */
 let dbp;
@@ -523,7 +566,7 @@ $('wearBtn').addEventListener('click', async () => {
   try {
     const list = items.map((w,i) => `Image ${i+2}: clothing item "${w.name}"`).join('; ');
     const extra = $('wearExtra').value.trim();
-    const out = await geminiImage(`Virtual try-on. Image 1 is a photo of a woman. ${list}. Dress the woman in image 1 in exactly these garments: reproduce each item's exact color, fabric, pattern, cut, length, buttons and details as shown in its photo, and fit them naturally to her body and pose. Replace the corresponding pieces she is currently wearing; keep any of her current pieces that are not replaced.${extra ? ' Styling note (German): "' + extra + '".' : ''} ${KEEP}`, [S.photo, ...items]);
+    const out = await geminiImage(`Virtual try-on. Image 1 is a photo of a ${P().enDesc}. ${list}. Dress the ${P().n} in image 1 in exactly these garments: reproduce each item's exact color, fabric, pattern, cut, length, buttons and details as shown in its photo, and fit them naturally to the body and pose. Replace the corresponding pieces currently worn; keep any current pieces that are not replaced.${extra ? ' Styling note (German): "' + extra + '".' : ''} ${KEEP()}`, [S.photo, ...items]);
     renderResult('wearOut', out, 'Angezogen: ' + items.map(w => w.name).join(', '));
   } catch (e) { fail('wear', e); }
   busy('wear', false);
